@@ -3,7 +3,6 @@
 Helps schedule tasks based on the user's biological clock (energy levels).
 """
 
-from typing import Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 

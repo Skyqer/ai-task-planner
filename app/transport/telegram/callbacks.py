@@ -27,3 +27,8 @@ class RescheduleActionCallback(CallbackData, prefix="rs"):
     action: str  # "a" (accept), "d" (dismiss)
     task_id: str  # UUID without dashes (32 chars)
     new_time: str = ""  # compact format: YYYYMMDDTHHMMSS
+
+
+class NudgeActionCallback(CallbackData, prefix="nudge"):
+    action: str  # "done", "prog", "proc"
+    task_id: str

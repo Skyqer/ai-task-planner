@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 # pyrefly: ignore [missing-import]
 from app.schemas.planner import PlannerResponseSchema
-from app.schemas.task import DeadlineSchema, FixedTimeSchema, TaskSchema
+from app.schemas.task import DeadlineSchema, TaskSchema
 
 
 def test_task_schema_defaults():

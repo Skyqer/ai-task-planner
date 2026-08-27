@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 
 class NotificationCallback(Protocol):
     """Interface for sending notifications to users."""
+    
+    @property
+    def bot(self) -> Any: ...
 
     async def send(self, user_id: int, message: str) -> None: ...
 
@@ -58,11 +61,20 @@ class SchedulerService:
             id="check_reminders",
             replace_existing=True,
         )
+
         self._scheduler.add_job(
             self._create_recurring_tasks,
             "interval",
-            hours=1,
+            minutes=15,
             id="recurring_tasks",
+            replace_existing=True,
+        )
+        
+        self._scheduler.add_job(
+            self._run_nudges,
+            "interval",
+            minutes=30,
+            id="nudge_check",
             replace_existing=True,
         )
         self._scheduler.add_job(
@@ -327,3 +339,17 @@ class SchedulerService:
                             await self._notifier.send(user.id, msg)
                     except Exception as exc:
                         logger.error("Failed to send reschedule suggestion for task %s: %s", sugg.task_id, exc)
+
+    async def _run_nudges(self) -> None:
+        """Execute NudgeService to send accountability check-ins."""
+        if not self._notifier:
+            return
+            
+        from app.services.nudge import NudgeService
+        try:
+            # Reusing the telegram bot from notifier
+            # Assuming notifier wraps aiogram.Bot or exposes it
+            nudge = NudgeService(self._notifier.bot)
+            await nudge.run_nudge_check()
+        except Exception as e:
+            logger.error("Error in nudge check: %s", e)

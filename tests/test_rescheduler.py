@@ -4,10 +4,9 @@ import pytest
 import uuid
 from datetime import date, datetime, time
 
-from app.models.task import DeadlineKind, TaskORM, TaskStatus
 from app.schemas.timeline import DayTimelineSchema
 from app.schemas.constraint import TimeBlock
-from app.services.rescheduler import RescheduleSuggestion, ReschedulerService
+from app.services.rescheduler import ReschedulerService
 
 
 class DummyTimelineEngine:

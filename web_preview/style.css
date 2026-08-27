@@ -1,0 +1,299 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg-base: #09090B;
+  --bg-surface: #18181B;
+  --bg-elevated: #1C1C1F;
+  --border-subtle: #27272A;
+  --border-hover: #3F3F46;
+  --text-primary: #FAFAFA;
+  --text-secondary: #A1A1AA;
+  --text-muted: #71717A;
+  --accent-primary: #6366F1;
+  --accent-hover: #4F46E5;
+  --color-success: #22C55E;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
+  
+  --priority-1: #71717A;
+  --priority-2: #71717A;
+  --priority-3: #EAB308;
+  --priority-4: #F97316;
+  --priority-5: #EF4444;
+
+  --tag-study: rgba(147, 51, 234, 0.2);
+  --tag-study-text: #D8B4FE;
+  --tag-sport: rgba(234, 88, 12, 0.2);
+  --tag-sport-text: #FDBA74;
+  --tag-home: rgba(16, 185, 129, 0.2);
+  --tag-home-text: #6EE7B7;
+  --tag-errand: rgba(245, 158, 11, 0.2);
+  --tag-errand-text: #FCD34D;
+  --tag-work: rgba(59, 130, 246, 0.2);
+  --tag-work-text: #93C5FD;
+  --tag-health: rgba(239, 68, 68, 0.2);
+  --tag-health-text: #FCA5A5;
+  --tag-other: rgba(113, 113, 122, 0.2);
+  --tag-other-text: #D4D4D8;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* 1. Custom scrollbars */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #27272A;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3F3F46;
+}
+
+/* 2. Glass Card */
+.glass-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  /* subtle top highlight via inset */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 3px rgba(0,0,0,0.3);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.glass-card:hover {
+  border-color: var(--border-hover);
+  background-color: var(--bg-elevated);
+}
+
+/* 3. iPhone Frame */
+.iphone-frame {
+  width: 390px;
+  height: 844px;
+  background-color: var(--bg-base);
+  border: 4px solid #3F3F46;
+  border-radius: 40px; /* specific device frame radius */
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+}
+
+/* 4. Desktop Container */
+.desktop-container {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* 5. Dynamic Island */
+.dynamic-island {
+  width: 120px;
+  height: 32px;
+  background-color: #000;
+  border-radius: 16px;
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+}
+
+/* 6. Kanban Col and Card */
+.kanban-col {
+  background-color: var(--bg-surface);
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: background-color 0.15s ease;
+}
+.kanban-col.drag-over {
+  background-color: var(--bg-elevated);
+}
+.kanban-card {
+  background-color: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 12px;
+  cursor: grab;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+}
+.kanban-card:hover {
+  border-color: var(--border-hover);
+}
+.kanban-card:active, .kanban-card.is-dragging {
+  cursor: grabbing;
+  border-color: var(--accent-primary);
+  background-color: var(--bg-elevated);
+  transform: scale(1.02);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+}
+
+/* 7. Ambient Glow */
+.ambient-glow {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 80%;
+  height: 200px;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.05) 0%, rgba(9, 9, 11, 0) 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 8. Voice waveform bar animation */
+.wave-bar {
+  width: 4px;
+  border-radius: 2px;
+  background-color: var(--accent-primary);
+  animation: waveBar 1.2s ease-in-out infinite;
+}
+.wave-1 { animation-delay: 0.0s; }
+.wave-2 { animation-delay: 0.1s; }
+.wave-3 { animation-delay: 0.2s; }
+.wave-4 { animation-delay: 0.3s; }
+.wave-5 { animation-delay: 0.4s; }
+.wave-6 { animation-delay: 0.5s; }
+.wave-7 { animation-delay: 0.6s; }
+.wave-8 { animation-delay: 0.7s; }
+.wave-9 { animation-delay: 0.8s; }
+
+/* 11. Keyframes waveBar */
+@keyframes waveBar {
+  0%, 100% {
+    height: 6px;
+  }
+  50% {
+    height: 28px;
+  }
+}
+
+/* 9. Keyframes aiShimmer */
+@keyframes aiShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+/* 10. .ai-shimmer */
+.ai-shimmer {
+  background: linear-gradient(90deg, 
+    transparent 0%, 
+    rgba(99, 102, 241, 0.08) 50%, 
+    transparent 100%);
+  background-size: 200% 100%;
+  animation: aiShimmer 2s infinite linear;
+}
+
+/* 12. Modal backdrop styles */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+.modal-content {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+  max-width: 480px;
+  width: 100%;
+}
+
+/* 13. Toast notification positioning */
+.toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 200;
+}
+.toast {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 12px 16px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-primary);
+}
+
+/* 14. Priority color utility classes */
+.priority-1 { color: var(--priority-1); }
+.priority-2 { color: var(--priority-2); }
+.priority-3 { color: var(--priority-3); }
+.priority-4 { color: var(--priority-4); }
+.priority-5 { color: var(--priority-5); }
+.bg-priority-1 { background-color: var(--priority-1); }
+.bg-priority-2 { background-color: var(--priority-2); }
+.bg-priority-3 { background-color: var(--priority-3); }
+.bg-priority-4 { background-color: var(--priority-4); }
+.bg-priority-5 { background-color: var(--priority-5); }
+
+/* 15. Category tag color classes */
+.tag-base {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid transparent;
+}
+.tag-study { background-color: var(--tag-study); color: var(--tag-study-text); border-color: rgba(147, 51, 234, 0.1); }
+.tag-sport { background-color: var(--tag-sport); color: var(--tag-sport-text); border-color: rgba(234, 88, 12, 0.1); }
+.tag-home { background-color: var(--tag-home); color: var(--tag-home-text); border-color: rgba(16, 185, 129, 0.1); }
+.tag-errand { background-color: var(--tag-errand); color: var(--tag-errand-text); border-color: rgba(245, 158, 11, 0.1); }
+.tag-work { background-color: var(--tag-work); color: var(--tag-work-text); border-color: rgba(59, 130, 246, 0.1); }
+.tag-health { background-color: var(--tag-health); color: var(--tag-health-text); border-color: rgba(239, 68, 68, 0.1); }
+.tag-other { background-color: var(--tag-other); color: var(--tag-other-text); border-color: rgba(113, 113, 122, 0.1); }
+
+/* Additional Utilities */
+.text-muted { color: var(--text-muted); }
+.text-secondary { color: var(--text-secondary); }
+.text-primary { color: var(--text-primary); }
+
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

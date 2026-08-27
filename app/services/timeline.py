@@ -7,7 +7,7 @@ No LLM involved — pure algorithmic slot-filling.
 from __future__ import annotations
 
 import logging
-from datetime import date as date_type, datetime, time as time_type, timedelta, timezone
+from datetime import date as date_type, datetime, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -223,7 +223,6 @@ class TimelineEngine:
         # Weather check
         if self._weather_service:
             # We fetch weather only for today.
-            from datetime import timezone
             # target_date is a date object
             weather = await self._weather_service.get_current_weather()
             if weather and weather.is_rainy:

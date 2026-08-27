@@ -3,6 +3,7 @@
 from datetime import datetime, time
 
 import sqlalchemy
+import secrets
 from sqlalchemy import BigInteger, DateTime, String, Time
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -26,5 +27,12 @@ class UserORM(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        server_default="now()",
+        default=datetime.utcnow, server_default=sqlalchemy.func.now(),
     )
+    is_guest: Mapped[bool] = mapped_column(sqlalchemy.Boolean, default=False, nullable=False)
+    guest_token: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True, index=True)
+    calendar_token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, default=lambda: secrets.token_urlsafe(32))
+    language: Mapped[str] = mapped_column(String(5), default="ru", nullable=False)
+    nudge_enabled: Mapped[bool] = mapped_column(sqlalchemy.Boolean, default=True, nullable=False)
+    nudge_frequency: Mapped[int] = mapped_column(sqlalchemy.Integer, default=3, nullable=False)
+    last_nudge_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

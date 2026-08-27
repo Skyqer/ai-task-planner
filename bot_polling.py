@@ -71,7 +71,7 @@ async def main() -> None:
 
     # Set up Telegram error notifications (ERROR + CRITICAL → admin chat)
     from app.transport.telegram.error_notifier import setup_error_notifier
-    error_handler = setup_error_notifier(bot, settings.telegram_admin_chat_id)
+    setup_error_notifier(bot, settings.telegram_admin_chat_id)
 
     dp.update.middleware(DatabaseMiddleware())
     dp.update.middleware(DependencyMiddleware({

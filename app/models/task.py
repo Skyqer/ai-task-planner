@@ -16,8 +16,9 @@ from sqlalchemy import (
     String,
     Text,
     Time,
+    JSON,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
@@ -78,7 +79,7 @@ class TaskORM(Base, UUIDMixin, TimestampMixin):
 
     weather_sensitive: Mapped[bool] = mapped_column(Boolean, default=False)
     tags: Mapped[list[str] | None] = mapped_column(
-        ARRAY(String), nullable=True
+        JSON, nullable=True
     )
 
     # Lifecycle

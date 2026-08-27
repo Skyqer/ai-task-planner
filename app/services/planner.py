@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, date as date_type, time as time_type, timedelta, timezone
+from datetime import datetime, date as date_type, time as time_type, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -70,6 +70,11 @@ class CorePlanner:
         return response
 
     async def _build_context(self, session: AsyncSession, user_id: int, text: str) -> tuple[str, WeatherData | None]:
+        # Get language from user
+        from app.models.user import UserORM
+        user = await session.get(UserORM, user_id)
+        lang = user.language if user else "ru"
+        
         context = await self._memory.get_context(session, user_id)
         is_morning = any(kw in text.lower().strip() for kw in _MORNING_KEYWORDS)
 
@@ -92,6 +97,7 @@ class CorePlanner:
             existing_tasks=context.active_tasks_text,
             existing_constraints=constraints_text,
             conversation_context=context.to_context_string(),
+            language=lang,
         )
         return system, weather_data
 

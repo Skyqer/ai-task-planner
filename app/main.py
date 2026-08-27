@@ -8,6 +8,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from fastapi.middleware.cors import CORSMiddleware
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+from fastapi.staticfiles import StaticFiles
+
 from app.config import settings
 from app.db.engine import engine
 from app.llm.factory import get_llm_provider
@@ -77,6 +81,10 @@ async def lifespan(app: FastAPI):
         logger.info("Whisper voice transcription disabled (WHISPER_ENABLED=false)")
     rescheduler = ReschedulerService(timeline, settings.timezone)
 
+    app.state.planner = planner
+    app.state.timeline = timeline
+    app.state.voice = voice
+
     # 4. Set planner for REST API
     set_planner(planner)
 
@@ -98,7 +106,7 @@ async def lifespan(app: FastAPI):
 
         # Set up Telegram error notifications (ERROR + CRITICAL → admin chat)
         from app.transport.telegram.error_notifier import setup_error_notifier
-        error_handler = setup_error_notifier(bot, settings.telegram_admin_chat_id)
+        setup_error_notifier(bot, settings.telegram_admin_chat_id)
 
         # Inject dependencies via middleware
         dp.message.middleware(LoggingMiddleware())
@@ -130,6 +138,10 @@ async def lifespan(app: FastAPI):
 
         # Set up notification callback for scheduler
         class TelegramNotifier:
+            @property
+            def bot(self):
+                return bot
+                
             async def send(self, user_id: int, message: str) -> None:
                 try:
                     await bot.send_message(user_id, message, parse_mode="HTML")
@@ -189,14 +201,26 @@ async def lifespan(app: FastAPI):
     logger.info("Application stopped")
 
 
+
 app = FastAPI(
     title="Task Planner",
     description="AI-powered personal task planner",
     version="0.1.0",
     lifespan=lifespan,
 )
+
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://tasks.whsyxo.dev", "http://localhost:8000", "http://127.0.0.1:8000", "http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 @app.get("/health")
 async def health():
     return {"status": "ok"}
 
 app.include_router(api_router)
+app.mount("/", StaticFiles(directory="static", html=True), name="static")

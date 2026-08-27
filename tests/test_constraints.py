@@ -1,10 +1,8 @@
 """Tests for Constraint Service."""
 
-import pytest
-from datetime import date
 
 from app.schemas.constraint import TimeBlock
-from app.services.constraints import ConstraintService, compute_free_windows
+from app.services.constraints import compute_free_windows
 
 
 def test_compute_free_windows_empty():

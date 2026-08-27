@@ -52,7 +52,7 @@ def _format_error_message(record: logging.LogRecord) -> str:
         f"<b>Module:</b>  <code>{module}</code>",
         f"<b>Function:</b>  <code>{func}</code>",
         "",
-        f"<b>Error:</b>",
+        "<b>Error:</b>",
         f"<code>{_escape_html(error_text)}</code>",
     ]
 
@@ -61,7 +61,7 @@ def _format_error_message(record: logging.LogRecord) -> str:
         if len(tb) > 1500:
             tb = tb[:750] + "\n... (trimmed) ...\n" + tb[-750:]
         parts.append("")
-        parts.append(f"<b>Traceback:</b>")
+        parts.append("<b>Traceback:</b>")
         parts.append(f"<pre>{_escape_html(tb)}</pre>")
 
     parts.append("")

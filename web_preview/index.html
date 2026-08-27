@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Task Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              base: '#09090B',
+              surface: '#18181B',
+              elevated: '#1C1C1F',
+              border: '#27272A',
+              'border-hover': '#3F3F46',
+              primary: '#6366F1',
+              'primary-hover': '#4F46E5',
+              success: '#22C55E',
+              warning: '#F59E0B',
+              danger: '#EF4444'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          animation: {
+            'fade-in': 'fadeIn 0.2s ease-out',
+            'slide-up': 'slideUp 0.3s ease-out'
+          },
+          keyframes: {
+            fadeIn: {
+              '0%': { opacity: '0' },
+              '100%': { opacity: '1' }
+            },
+            slideUp: {
+              '0%': { opacity: '0', transform: 'translateY(8px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' }
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+<body class="bg-brand-base text-zinc-100 min-h-screen font-sans antialiased">
+
+  <!-- ===== View Switcher ===== -->
+  <div class="fixed top-4 right-4 z-40 flex items-center gap-1 bg-brand-surface border border-brand-border rounded-lg p-1">
+    <button onclick="switchViewMode('mobile')" id="btn-view-mobile" class="view-toggle px-3 py-1.5 rounded-md text-xs font-medium transition-colors text-zinc-400 hover:text-zinc-200">
+      <i data-lucide="smartphone" class="w-3.5 h-3.5 inline-block mr-1"></i>Mobile
+    </button>
+    <button onclick="switchViewMode('desktop')" id="btn-view-desktop" class="view-toggle px-3 py-1.5 rounded-md text-xs font-medium transition-colors bg-brand-elevated text-zinc-100">
+      <i data-lucide="monitor" class="w-3.5 h-3.5 inline-block mr-1"></i>Desktop
+    </button>
+  </div>
+
+  <!-- ============================================ -->
+  <!-- ===== MOBILE VIEW (iPhone Frame) =========== -->
+  <!-- ============================================ -->
+  <div id="view-mobile" class="hidden min-h-screen flex items-center justify-center py-8 px-4">
+    <div class="iphone-frame flex flex-col relative">
+      <!-- Dynamic Island -->
+      <div class="dynamic-island"></div>
+
+      <!-- Status Bar -->
+      <div class="flex items-center justify-between px-8 pt-14 pb-2 text-xs text-zinc-400 shrink-0">
+        <span id="status-bar-clock" class="font-mono font-medium">12:00</span>
+        <div class="flex gap-1.5 items-center">
+          <i data-lucide="signal" class="w-3.5 h-3.5"></i>
+          <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+          <i data-lucide="battery" class="w-3.5 h-3.5"></i>
+        </div>
+      </div>
+
+      <!-- Header -->
+      <div class="px-5 py-3 flex items-center justify-between shrink-0">
+        <div>
+          <p class="text-xs text-zinc-500" data-i18n="greeting_label">Добрый день</p>
+          <h1 class="text-lg font-semibold text-zinc-100">@whsyxo</h1>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-surface border border-brand-border">
+            <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-500"></i>
+            <span class="text-xs font-mono font-medium streak-count text-zinc-300">5</span>
+          </div>
+          <button onclick="App.voice.open()" class="w-8 h-8 rounded-lg bg-brand-surface border border-brand-border flex items-center justify-center hover:border-brand-border-hover transition-colors">
+            <i data-lucide="mic" class="w-4 h-4 text-zinc-400"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Tab Bar -->
+      <div class="px-5 mb-3 shrink-0">
+        <div class="flex gap-1 bg-brand-surface border border-brand-border rounded-lg p-1">
+          <button class="nav-btn flex-1 py-1.5 rounded-md text-xs font-medium transition-colors text-zinc-100 bg-brand-elevated" data-tab="dashboard" data-i18n="nav_dashboard">Дашборд</button>
+          <button class="nav-btn flex-1 py-1.5 rounded-md text-xs font-medium transition-colors text-zinc-500" data-tab="kanban" data-i18n="nav_kanban">Канбан</button>
+          <button class="nav-btn flex-1 py-1.5 rounded-md text-xs font-medium transition-colors text-zinc-500" data-tab="settings" data-i18n="nav_settings">Настройки</button>
+        </div>
+      </div>
+
+      <!-- Scrollable Content -->
+      <div class="flex-1 overflow-y-auto px-5 pb-24">
+
+        <!-- === TAB: Dashboard === -->
+        <div id="tab-dashboard" class="tab-content space-y-4">
+
+          <!-- Quick Stats -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="glass-card p-3 text-center">
+              <p class="text-lg font-semibold font-mono text-zinc-100" id="stat-total">5</p>
+              <p class="text-[10px] text-zinc-500 mt-0.5" data-i18n="stat_total">Всего</p>
+            </div>
+            <div class="glass-card p-3 text-center">
+              <p class="text-lg font-semibold font-mono text-brand-primary" id="stat-progress">0</p>
+              <p class="text-[10px] text-zinc-500 mt-0.5" data-i18n="stat_progress">В работе</p>
+            </div>
+            <div class="glass-card p-3 text-center">
+              <p class="text-lg font-semibold font-mono text-brand-success" id="stat-done">1</p>
+              <p class="text-[10px] text-zinc-500 mt-0.5" data-i18n="stat_done">Готово</p>
+            </div>
+          </div>
+
+          <!-- Timeline Section -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-sm font-semibold text-zinc-300" data-i18n="section_timeline">Расписание</h2>
+              <span class="text-[10px] text-zinc-600 font-mono" id="today-date"></span>
+            </div>
+            <div id="timeline-container" class="space-y-1">
+              <!-- Generated by JS -->
+            </div>
+          </div>
+
+          <!-- Tasks Section -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-sm font-semibold text-zinc-300" data-i18n="section_tasks">Задачи на сегодня</h2>
+              <button onclick="App.ui.openTaskModal()" class="text-xs text-brand-primary hover:text-brand-primary-hover transition-colors flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span data-i18n="btn_add_task">Добавить</span>
+              </button>
+            </div>
+            <div id="today-tasks-container" class="space-y-2">
+              <!-- Generated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- === TAB: Kanban === -->
+        <div id="tab-kanban" class="tab-content hidden">
+          <div class="space-y-4">
+            <!-- To Do -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-2 h-2 rounded-full bg-zinc-500"></div>
+                  <h3 class="text-sm font-medium text-zinc-300" data-i18n="kanban_todo">Сделать</h3>
+                </div>
+                <span class="text-xs text-zinc-600 font-mono" data-status-count="todo">0</span>
+              </div>
+              <div class="kanban-column min-h-[60px] space-y-2" data-status="todo" id="kanban-col-todo">
+                <!-- Generated by JS -->
+              </div>
+            </div>
+            <!-- In Progress -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-2 h-2 rounded-full bg-brand-primary"></div>
+                  <h3 class="text-sm font-medium text-zinc-300" data-i18n="kanban_progress">В процессе</h3>
+                </div>
+                <span class="text-xs text-zinc-600 font-mono" data-status-count="progress">0</span>
+              </div>
+              <div class="kanban-column min-h-[60px] space-y-2" data-status="progress" id="kanban-col-progress">
+                <!-- Generated by JS -->
+              </div>
+            </div>
+            <!-- Done -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-2 h-2 rounded-full bg-brand-success"></div>
+                  <h3 class="text-sm font-medium text-zinc-300" data-i18n="kanban_done">Готово</h3>
+                </div>
+                <span class="text-xs text-zinc-600 font-mono" data-status-count="done">0</span>
+              </div>
+              <div class="kanban-column min-h-[60px] space-y-2" data-status="done" id="kanban-col-done">
+                <!-- Generated by JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- === TAB: Settings === -->
+        <div id="tab-settings" class="tab-content hidden space-y-3">
+          <!-- Language -->
+          <div class="glass-card p-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="globe" class="w-4 h-4 text-zinc-500"></i>
+                <span class="text-sm text-zinc-300" data-i18n="settings_lang">Язык</span>
+              </div>
+              <select id="setting-lang" class="bg-brand-base border border-brand-border rounded-lg px-3 py-1.5 text-sm text-zinc-300 outline-none focus:border-brand-primary">
+                <option value="ru">Русский</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+          </div>
+          <!-- Energy Profile -->
+          <div class="glass-card p-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="sun" class="w-4 h-4 text-zinc-500"></i>
+                <span class="text-sm text-zinc-300" data-i18n="settings_energy">Энергетический профиль</span>
+              </div>
+              <select id="setting-energy" class="bg-brand-base border border-brand-border rounded-lg px-3 py-1.5 text-sm text-zinc-300 outline-none focus:border-brand-primary">
+                <option value="lark" data-i18n="settings_lark">Жаворонок</option>
+                <option value="owl" data-i18n="settings_owl">Сова</option>
+              </select>
+            </div>
+          </div>
+          <!-- Focus Guard -->
+          <div class="glass-card p-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="shield" class="w-4 h-4 text-zinc-500"></i>
+                <span class="text-sm text-zinc-300" data-i18n="focus_guard_title">Фокус-чекер</span>
+              </div>
+              <select id="setting-focus-freq" class="bg-brand-base border border-brand-border rounded-lg px-3 py-1.5 text-sm text-zinc-300 outline-none focus:border-brand-primary">
+                <option value="0">Off</option>
+                <option value="1">1h</option>
+                <option value="3" selected>3h</option>
+                <option value="5">5h</option>
+              </select>
+            </div>
+          </div>
+          <!-- Calendar Sync -->
+          <div class="glass-card p-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="calendar" class="w-4 h-4 text-zinc-500"></i>
+                <span class="text-sm text-zinc-300" data-i18n="settings_calendar">Синхронизация</span>
+              </div>
+              <button onclick="App.ui.copyToClipboard('webcal://ai-task-planner.app/feed/@whsyxo')" class="text-xs text-brand-primary hover:text-brand-primary-hover transition-colors flex items-center gap-1">
+                <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                <span>iCal</span>
+              </button>
+            </div>
+          </div>
+          <!-- Streak -->
+          <div class="glass-card p-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="flame" class="w-4 h-4 text-amber-500"></i>
+                <span class="text-sm text-zinc-300" data-i18n="lbl_streak">Огоньки</span>
+              </div>
+              <span class="text-sm font-mono font-semibold text-amber-500 streak-count">5</span>
+            </div>
+          </div>
+          <!-- Reset Data -->
+          <div class="glass-card p-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 text-zinc-500"></i>
+                <span class="text-sm text-zinc-300" data-i18n="settings_reset">Сбросить данные</span>
+              </div>
+              <button onclick="if(confirm('Reset all data?')){localStorage.clear();location.reload()}" class="text-xs text-red-400 hover:text-red-300 transition-colors">Reset</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Bottom Bar -->
+      <div class="absolute bottom-0 left-0 right-0 px-5 py-3 bg-brand-base/95 backdrop-blur-sm border-t border-brand-border shrink-0">
+        <div class="flex items-center gap-2">
+          <input type="text" id="mobile-quick-add" placeholder="Быстро добавить задачу..."
+            class="flex-1 bg-brand-surface border border-brand-border rounded-lg px-3 py-2 text-sm text-zinc-300 placeholder-zinc-600 outline-none focus:border-brand-primary"
+            data-i18n-placeholder="quick_add_placeholder">
+          <button onclick="handleQuickAdd('mobile')" class="w-9 h-9 rounded-lg bg-brand-primary hover:bg-brand-primary-hover flex items-center justify-center transition-colors shrink-0">
+            <i data-lucide="arrow-up" class="w-4 h-4 text-white"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================ -->
+  <!-- ===== DESKTOP VIEW ========================= -->
+  <!-- ============================================ -->
+  <div id="view-desktop" class="desktop-container">
+
+    <!-- Desktop Header -->
+    <header class="flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <div class="w-9 h-9 rounded-lg bg-brand-primary/10 border border-brand-primary/20 flex items-center justify-center">
+          <i data-lucide="layout-grid" class="w-4.5 h-4.5 text-brand-primary"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-semibold text-zinc-100">AI Task Planner</h1>
+          <p class="text-xs text-zinc-500">@whsyxo</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Streak -->
+        <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface border border-brand-border">
+          <i data-lucide="flame" class="w-4 h-4 text-amber-500"></i>
+          <span class="text-sm font-mono font-medium streak-count text-zinc-300">5</span>
+        </div>
+        <!-- Voice -->
+        <button onclick="App.voice.open()" class="w-9 h-9 rounded-lg bg-brand-surface border border-brand-border flex items-center justify-center hover:border-brand-border-hover transition-colors">
+          <i data-lucide="mic" class="w-4 h-4 text-zinc-400"></i>
+        </button>
+        <!-- Add Task -->
+        <button onclick="App.ui.openTaskModal()" class="px-4 py-2 rounded-lg bg-brand-primary hover:bg-brand-primary-hover text-white text-sm font-medium transition-colors flex items-center gap-2">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span data-i18n="btn_add_task">Добавить задачу</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Desktop Nav Tabs -->
+    <nav class="flex gap-1 bg-brand-surface border border-brand-border rounded-lg p-1 w-fit">
+      <button class="nav-btn px-4 py-1.5 rounded-md text-sm font-medium transition-colors text-zinc-100 bg-brand-elevated" data-tab="dashboard" data-i18n="nav_dashboard">Дашборд</button>
+      <button class="nav-btn px-4 py-1.5 rounded-md text-sm font-medium transition-colors text-zinc-500" data-tab="kanban" data-i18n="nav_kanban">Канбан</button>
+      <button class="nav-btn px-4 py-1.5 rounded-md text-sm font-medium transition-colors text-zinc-500" data-tab="settings" data-i18n="nav_settings">Настройки</button>
+    </nav>
+
+    <!-- Desktop Content -->
+    <div class="flex-1">
+
+      <!-- === TAB: Dashboard (Desktop) === -->
+      <div id="dtab-dashboard" class="tab-content-desktop">
+        <div class="grid grid-cols-12 gap-6">
+          <!-- Left Column: Stats + Tasks -->
+          <div class="col-span-8 space-y-6">
+            <!-- Stats Row -->
+            <div class="grid grid-cols-4 gap-4">
+              <div class="glass-card p-4">
+                <p class="text-xs text-zinc-500 mb-1" data-i18n="stat_total">Всего</p>
+                <p class="text-2xl font-semibold font-mono text-zinc-100" id="dstat-total">5</p>
+              </div>
+              <div class="glass-card p-4">
+                <p class="text-xs text-zinc-500 mb-1" data-i18n="stat_todo">Сделать</p>
+                <p class="text-2xl font-semibold font-mono text-zinc-100" id="dstat-todo">4</p>
+              </div>
+              <div class="glass-card p-4">
+                <p class="text-xs text-zinc-500 mb-1" data-i18n="stat_progress">В работе</p>
+                <p class="text-2xl font-semibold font-mono text-brand-primary" id="dstat-progress">0</p>
+              </div>
+              <div class="glass-card p-4">
+                <p class="text-xs text-zinc-500 mb-1" data-i18n="stat_done">Готово</p>
+                <p class="text-2xl font-semibold font-mono text-brand-success" id="dstat-done">1</p>
+              </div>
+            </div>
+
+            <!-- Quick Add -->
+            <div class="flex items-center gap-3">
+              <input type="text" id="desktop-quick-add" placeholder="Быстро добавить задачу..."
+                class="flex-1 bg-brand-surface border border-brand-border rounded-lg px-4 py-2.5 text-sm text-zinc-300 placeholder-zinc-600 outline-none focus:border-brand-primary transition-colors"
+                data-i18n-placeholder="quick_add_placeholder">
+              <button onclick="handleQuickAdd('desktop')" class="px-4 py-2.5 rounded-lg bg-brand-primary hover:bg-brand-primary-hover text-white text-sm font-medium transition-colors flex items-center gap-2">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span data-i18n="btn_add_ai">AI обработка</span>
+              </button>
+            </div>
+
+            <!-- Task List -->
+            <div>
+              <h2 class="text-sm font-semibold text-zinc-400 mb-3" data-i18n="section_tasks">Задачи на сегодня</h2>
+              <div id="desktop-tasks-container" class="space-y-2">
+                <!-- Generated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Timeline + Energy -->
+          <div class="col-span-4 space-y-6">
+            <!-- Today Date -->
+            <div class="glass-card p-4">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-semibold text-zinc-300" data-i18n="section_timeline">Расписание</h2>
+                <span class="text-xs text-zinc-600 font-mono" id="desktop-today-date"></span>
+              </div>
+              <div id="desktop-timeline-container" class="space-y-1 max-h-[400px] overflow-y-auto">
+                <!-- Generated by JS -->
+              </div>
+            </div>
+
+            <!-- Energy Profile -->
+            <div class="glass-card p-4">
+              <h2 class="text-sm font-semibold text-zinc-300 mb-3" data-i18n="section_energy">Профиль энергии</h2>
+              <div id="energy-chart" class="flex items-end gap-1 h-24">
+                <!-- Generated by JS -->
+              </div>
+              <div class="flex justify-between mt-2 text-[10px] text-zinc-600 font-mono">
+                <span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span><span>00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- === TAB: Kanban (Desktop) === -->
+      <div id="dtab-kanban" class="tab-content-desktop hidden">
+        <div class="grid grid-cols-3 gap-6">
+          <!-- To Do -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-zinc-500"></div>
+                <h3 class="text-sm font-medium text-zinc-300" data-i18n="kanban_todo">Сделать</h3>
+              </div>
+              <span class="text-xs text-zinc-600 font-mono bg-brand-surface border border-brand-border px-2 py-0.5 rounded" data-status-count="todo">0</span>
+            </div>
+            <div class="kanban-column kanban-col min-h-[200px] space-y-2 p-3 rounded-xl bg-brand-surface/50 border border-brand-border" data-status="todo" id="dkanban-col-todo">
+            </div>
+          </div>
+          <!-- In Progress -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-brand-primary"></div>
+                <h3 class="text-sm font-medium text-zinc-300" data-i18n="kanban_progress">В процессе</h3>
+              </div>
+              <span class="text-xs text-zinc-600 font-mono bg-brand-surface border border-brand-border px-2 py-0.5 rounded" data-status-count="progress">0</span>
+            </div>
+            <div class="kanban-column kanban-col min-h-[200px] space-y-2 p-3 rounded-xl bg-brand-surface/50 border border-brand-border" data-status="progress" id="dkanban-col-progress">
+            </div>
+          </div>
+          <!-- Done -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-brand-success"></div>
+                <h3 class="text-sm font-medium text-zinc-300" data-i18n="kanban_done">Готово</h3>
+              </div>
+              <span class="text-xs text-zinc-600 font-mono bg-brand-surface border border-brand-border px-2 py-0.5 rounded" data-status-count="done">0</span>
+            </div>
+            <div class="kanban-column kanban-col min-h-[200px] space-y-2 p-3 rounded-xl bg-brand-surface/50 border border-brand-border" data-status="done" id="dkanban-col-done">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- === TAB: Settings (Desktop) === -->
+      <div id="dtab-settings" class="tab-content-desktop hidden">
+        <div class="max-w-xl space-y-3">
+          <!-- Language -->
+          <div class="glass-card p-5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="globe" class="w-4.5 h-4.5 text-zinc-500"></i>
+                <div>
+                  <span class="text-sm text-zinc-200" data-i18n="settings_lang">Язык</span>
+                  <p class="text-xs text-zinc-500">Interface language</p>
+                </div>
+              </div>
+              <select id="dsetting-lang" class="bg-brand-base border border-brand-border rounded-lg px-3 py-1.5 text-sm text-zinc-300 outline-none focus:border-brand-primary cursor-pointer">
+                <option value="ru">Русский</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+          </div>
+          <!-- Energy Profile -->
+          <div class="glass-card p-5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="sun" class="w-4.5 h-4.5 text-zinc-500"></i>
+                <div>
+                  <span class="text-sm text-zinc-200" data-i18n="settings_energy">Энергетический профиль</span>
+                  <p class="text-xs text-zinc-500" data-i18n="settings_energy_desc">Определяет оптимальное время для задач</p>
+                </div>
+              </div>
+              <select id="dsetting-energy" class="bg-brand-base border border-brand-border rounded-lg px-3 py-1.5 text-sm text-zinc-300 outline-none focus:border-brand-primary cursor-pointer">
+                <option value="lark" data-i18n="settings_lark">Жаворонок</option>
+                <option value="owl" data-i18n="settings_owl">Сова</option>
+              </select>
+            </div>
+          </div>
+          <!-- Focus Guard -->
+          <div class="glass-card p-5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="shield" class="w-4.5 h-4.5 text-zinc-500"></i>
+                <div>
+                  <span class="text-sm text-zinc-200" data-i18n="focus_guard_title">Фокус-чекер</span>
+                  <p class="text-xs text-zinc-500" data-i18n="settings_focus_desc">Периодическая проверка фокуса</p>
+                </div>
+              </div>
+              <select id="dsetting-focus-freq" class="bg-brand-base border border-brand-border rounded-lg px-3 py-1.5 text-sm text-zinc-300 outline-none focus:border-brand-primary cursor-pointer">
+                <option value="0">Off</option>
+                <option value="1">1h</option>
+                <option value="3" selected>3h</option>
+                <option value="5">5h</option>
+              </select>
+            </div>
+          </div>
+          <!-- Calendar Sync -->
+          <div class="glass-card p-5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="calendar" class="w-4.5 h-4.5 text-zinc-500"></i>
+                <div>
+                  <span class="text-sm text-zinc-200" data-i18n="settings_calendar">Синхронизация</span>
+                  <p class="text-xs text-zinc-500">webcal://ai-task-planner.app/feed/@whsyxo</p>
+                </div>
+              </div>
+              <button onclick="App.ui.copyToClipboard('webcal://ai-task-planner.app/feed/@whsyxo')" class="px-3 py-1.5 rounded-lg bg-brand-surface border border-brand-border text-xs text-zinc-400 hover:text-zinc-200 hover:border-brand-border-hover transition-colors flex items-center gap-1.5">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span data-i18n="btn_copy">Копировать</span>
+              </button>
+            </div>
+          </div>
+          <!-- Streak -->
+          <div class="glass-card p-5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="flame" class="w-4.5 h-4.5 text-amber-500"></i>
+                <div>
+                  <span class="text-sm text-zinc-200" data-i18n="lbl_streak">Огоньки</span>
+                  <p class="text-xs text-zinc-500" data-i18n="settings_streak_desc">Выполняйте задачи каждый день</p>
+                </div>
+              </div>
+              <span class="text-xl font-mono font-semibold text-amber-500 streak-count">5</span>
+            </div>
+          </div>
+          <!-- Reset -->
+          <div class="glass-card p-5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <i data-lucide="rotate-ccw" class="w-4.5 h-4.5 text-zinc-500"></i>
+                <div>
+                  <span class="text-sm text-zinc-200" data-i18n="settings_reset">Сбросить данные</span>
+                  <p class="text-xs text-zinc-500" data-i18n="settings_reset_desc">Удалить все задачи и настройки</p>
+                </div>
+              </div>
+              <button onclick="if(confirm('Reset all data?')){localStorage.clear();location.reload()}" class="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-400 hover:bg-red-500/20 transition-colors">
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ambient glow (very subtle) -->
+  <div class="ambient-glow"></div>
+
+  <script src="app.js"></script>
+
+  <script>
+    // === View Mode Switching ===
+    let currentViewMode = 'desktop';
+
+    function switchViewMode(mode) {
+      currentViewMode = mode;
+      document.getElementById('view-mobile').classList.toggle('hidden', mode !== 'mobile');
+      document.getElementById('view-mobile').classList.toggle('flex', mode === 'mobile');
+      document.getElementById('view-desktop').classList.toggle('hidden', mode !== 'desktop');
+
+      document.querySelectorAll('.view-toggle').forEach(b => {
+        b.classList.remove('bg-brand-elevated', 'text-zinc-100');
+        b.classList.add('text-zinc-400');
+      });
+      const active = document.getElementById(`btn-view-${mode}`);
+      active.classList.add('bg-brand-elevated', 'text-zinc-100');
+      active.classList.remove('text-zinc-400');
+
+      App.render.renderAll();
+    }
+
+    // === Quick Add Handler ===
+    function handleQuickAdd(source) {
+      const input = document.getElementById(source === 'mobile' ? 'mobile-quick-add' : 'desktop-quick-add');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      App.aiPipeline.run(text);
+    }
+
+    // Enter key for quick add
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        if (e.target.id === 'mobile-quick-add') handleQuickAdd('mobile');
+        if (e.target.id === 'desktop-quick-add') handleQuickAdd('desktop');
+      }
+    });
+
+    // === Set today's date ===
+    const today = new Date();
+    const dateStr = today.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
+    document.querySelectorAll('#today-date, #desktop-today-date').forEach(el => el.textContent = dateStr);
+  </script>
+</body>
+</html>

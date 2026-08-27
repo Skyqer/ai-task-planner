@@ -1,10 +1,9 @@
 """Tests for Statistics Service."""
 
 import pytest
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 
-from app.models.task import TaskORM, TaskStatus, TaskType
-from app.schemas.statistics import StatsSchema
+from app.models.task import TaskStatus
 from app.services.statistics import StatisticsService
 
 

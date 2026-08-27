@@ -85,6 +85,7 @@ Send the bot a text or voice message — it will extract tasks, generate descrip
   - Checking upcoming deadlines (every 15 min)
   - Sending pending reminders (every minute)
   - Creating recurring task instances (every hour)
+  - Accountability nudge check-ins (every 30 min)
   - Task rescheduling suggestions (every 2 hours)
   - Old messages cleanup (daily at 03:00)
 
@@ -92,6 +93,38 @@ Send the bot a text or voice message — it will extract tasks, generate descrip
 - `ReschedulerService` analyzes the schedule and suggests rescheduling overdue tasks to the nearest free window (today or tomorrow).
 - The suggestion is sent to Telegram with buttons **"✅ Agree"** / **"❌ Leave as is"**.
 - Greedy algorithm maps overdue tasks to available free windows considering estimated duration.
+
+### 🔐 Authentication & Guest Access
+- **Telegram WebApp authentication** — HMAC-SHA256 signature verification of Telegram `initData` with configurable expiration.
+- **Guest mode** — anonymous users get a guest account (negative ID + `guest_token`) and can use the app without a Telegram account.
+- **Account merging** — when a guest later authenticates via Telegram, all their tasks are seamlessly transferred to the Telegram account.
+- **JWT Bearer tokens** — all REST API endpoints (except auth and public feeds) require `Authorization: Bearer <token>`.
+
+### 📆 Calendar Sync (iCal)
+- **iCalendar (RFC 5545)** feed generation — subscribe from Google Calendar, Apple Calendar, or any compatible client.
+- Each user gets a unique calendar URL via `calendar_token` (auto-generated, URL-safe).
+- Events include `VALARM` (2-hour pre-notification) for upcoming tasks.
+
+### 🔔 Accountability Nudges
+- Periodic focus check-in messages sent via Telegram (10:00–20:00) based on user `nudge_frequency` setting.
+- Inline response options: ✅ Done, ⏳ In Progress (+15 min), 😬 Procrastinating.
+- On procrastination: LLM-generated motivational/ironic messages + task decomposition suggestion.
+- Configurable per user: toggle on/off, set frequency (hours between nudges).
+
+### 🌐 Internationalization (i18n)
+- Bot language switching via `/lang` command (Russian 🇷🇺 / English 🇬🇧).
+- Language preference stored per user in the database.
+- Translation helper with fallback to Russian for missing keys.
+- Urgency keyword detection in both languages.
+
+### 🖥 Web Application (Telegram MiniApp)
+- **Single Page Application** served at `/` via FastAPI static mount.
+- Three views: **Dashboard** (timeline + task list), **Kanban Board** (drag-and-drop), **Settings**.
+- Voice recording with AI processing simulation (5-second pipeline animation).
+- Focus Guard (accountability modal) with motivational quotes pool.
+- Dark theme with professional design (zinc/indigo palette, Inter + JetBrains Mono fonts).
+- Responsive: mobile (390×844 iPhone frame) and desktop (full-width) layouts.
+- **Frontend prototype** available in `web_preview/` — standalone version with `localStorage` persistence, no backend dependency.
 
 ### 🚨 Error Notifications
 - **Telegram Error Handler** — all `ERROR` and `CRITICAL` log events are forwarded to an admin chat in Telegram.
@@ -114,9 +147,12 @@ Send the bot a text or voice message — it will extract tasks, generate descrip
 │                    Transport Layer                       │
 │  ┌─────────────────┐        ┌────────────────────────┐  │
 │  │   Telegram Bot   │        │     REST API (FastAPI)  │  │
-│  │  (aiogram 3.x)   │        │  /api/v1/message       │  │
+│  │  (aiogram 3.x)   │        │  /api/v1/auth          │  │
 │  │  polling/webhook  │        │  /api/v1/tasks         │  │
-│  └────────┬─────────┘        └──────────┬─────────────┘  │
+│  └────────┬─────────┘        │  /api/v1/timeline      │  │
+│           │                   │  /api/v1/voice         │  │
+│           │                   │  /api/v1/calendar      │  │
+│           │                   └──────────┬─────────────┘  │
 │           │  LoggingMiddleware            │                │
 │           │  DatabaseMiddleware           │                │
 │           │  DependencyMiddleware         │                │
@@ -138,9 +174,14 @@ Send the bot a text or voice message — it will extract tasks, generate descrip
 │ Service   Service     Service    Learner    Service       │
 │                                                           │
 │  ┌──────────────────────────────────────────────────┐    │
+│  ▼          ▼            ▼            ▼              ▼    │
+│ Auth     Calendar     Nudge       Voice (Whisper)   i18n  │
+│ Service   Service     Service     (lazy + unload)         │
+│                                                           │
+│  ┌──────────────────────────────────────────────────┐    │
 │  ▼                                                   ▼    │
-│ Error Notifier              Voice (Whisper STT)           │
-│ (TelegramErrorHandler)      (lazy load + auto-unload)     │
+│ Error Notifier              Static SPA Frontend           │
+│ (TelegramErrorHandler)      (Dashboard/Kanban/Settings)   │
 └──────────────────────┬──────────────────────────────────┘
                        ▼
               ┌─────────────────┐
@@ -165,72 +206,136 @@ Send the bot a text or voice message — it will extract tasks, generate descrip
 .
 ├── main.py                          # Entry point (uvicorn + reload)
 ├── bot_polling.py                   # Standalone polling script (alternative)
+├── create_db.py                     # Utility: drop + recreate all DB tables
 ├── app/
 │   ├── main.py                      # FastAPI app + lifespan (DI, middleware, scheduler)
-│   ├── config.py                    # pydantic-settings config
+│   ├── config.py                    # pydantic-settings config (.env)
 │   ├── db/
-│   │   ├── engine.py                # SQLAlchemy async engine
-│   │   └── repository.py           # All DB CRUD operations
+│   │   ├── engine.py                # SQLAlchemy async engine (PostgreSQL / SQLite)
+│   │   └── repository.py           # All DB CRUD operations (429 lines)
 │   ├── llm/
 │   │   ├── base.py                  # Abstract BaseLLMProvider + robust JSON parser
 │   │   ├── google.py                # Google AI Studio (Gemini, OpenAI-compatible)
 │   │   ├── openrouter.py            # OpenRouter (OpenAI-compatible API)
 │   │   ├── ollama.py                # Ollama (local LLM)
 │   │   ├── factory.py               # Provider factory
-│   │   └── prompts.py               # System prompt for LLM
+│   │   └── prompts.py               # System prompts for LLM (NLU + procrastination)
 │   ├── models/
-│   │   ├── task.py                  # TaskORM, RecurrenceORM
-│   │   ├── user.py                  # UserORM (with energy_profile)
+│   │   ├── base.py                  # DeclarativeBase, UUIDMixin, TimestampMixin
+│   │   ├── task.py                  # TaskORM, RecurrenceORM, TaskType, TaskStatus
+│   │   ├── user.py                  # UserORM (guest, calendar, nudge, language)
 │   │   ├── message.py              # MessageORM, MemorySummaryORM
-│   │   ├── constraint.py           # UserConstraintORM
-│   │   ├── dependency.py           # TaskDependencyORM
-│   │   ├── reminder.py             # ReminderORM
+│   │   ├── constraint.py           # UserConstraintORM, ConstraintType
+│   │   ├── dependency.py           # TaskDependencyORM (DAG edges)
+│   │   ├── reminder.py             # ReminderORM, ReminderStatus
 │   │   └── routine.py              # TaskCompletionLogORM
 │   ├── schemas/                     # Pydantic models (I/O validation)
 │   │   ├── planner.py              # PlannerResponseSchema (main LLM output)
-│   │   ├── task.py                 # Task-related schemas
-│   │   ├── constraint.py           # Constraint schemas
+│   │   ├── task.py                 # TaskSchema, DeadlineSchema, FixedTimeSchema
+│   │   ├── constraint.py           # UserConstraintSchema, TimeBlock
 │   │   ├── timeline.py             # DayTimelineSchema
 │   │   ├── rescheduler.py          # RescheduleSuggestion
-│   │   ├── statistics.py           # UserStats
+│   │   ├── statistics.py           # StatsSchema
 │   │   ├── weather.py              # WeatherData
 │   │   ├── voice.py                # TranscriptionResult
-│   │   └── reminder.py             # Reminder schemas
+│   │   └── reminder.py             # ReminderSchema
 │   ├── services/
+│   │   ├── auth.py                  # Telegram HMAC auth + JWT + guest merge
+│   │   ├── calendar.py              # iCalendar RFC 5545 feed generation
 │   │   ├── planner.py              # CorePlanner — main orchestrator
-│   │   ├── priority.py             # PriorityEngine (deterministic)
-│   │   ├── timeline.py             # TimelineEngine (daily schedule)
-│   │   ├── constraints.py          # Constraints management
-│   │   ├── dependencies.py         # Task dependencies + cycle detection
+│   │   ├── priority.py             # PriorityEngine (deterministic rules)
+│   │   ├── timeline.py             # TimelineEngine (daily schedule builder)
+│   │   ├── constraints.py          # Constraint management + free windows
+│   │   ├── dependencies.py         # Task dependencies + DFS cycle detection
 │   │   ├── energy.py               # Biorhythms / energy profile
-│   │   ├── weather.py              # OpenWeatherMap integration
+│   │   ├── weather.py              # OpenWeatherMap with 30-min cache
 │   │   ├── voice.py                # Whisper STT (lazy load + auto-unload)
-│   │   ├── memory.py               # Context memory (3-tier)
+│   │   ├── memory.py               # Context memory (3-tier + summarization)
+│   │   ├── nudge.py                 # Accountability focus check-ins
 │   │   ├── scheduler.py            # APScheduler (background jobs)
 │   │   ├── reminder.py             # Reminder scheduling per task
 │   │   ├── statistics.py           # Analytics and metrics
 │   │   ├── rescheduler.py          # Auto-rescheduling overdue tasks
-│   │   └── routine.py              # Routine learning
+│   │   └── routine.py              # Routine learning (preferred times)
 │   ├── utils/
-│   │   ├── time_parser.py          # Safe time string parsing
-│   │   └── timezone.py             # Timezone helpers (now_local, get_local_timezone)
+│   │   ├── i18n.py                  # Translation dictionary + locale helper (ru/en)
+│   │   ├── time_parser.py          # Safe time string parsing (regex)
+│   │   └── timezone.py             # Timezone helpers (ZoneInfo + now_local)
 │   └── transport/
-│       ├── api/routes.py            # REST endpoints (/api/v1/*)
+│       ├── api/
+│       │   ├── deps.py              # FastAPI deps (JWT auth, service injection)
+│       │   └── routes.py            # REST API endpoints (/api/v1/*)
 │       └── telegram/
 │           ├── bot.py               # Bot + Dispatcher creation
-│           ├── middlewares.py       # LoggingMiddleware, DatabaseMiddleware, DependencyMiddleware
+│           ├── middlewares.py       # Logging, Database, Dependency middlewares
 │           ├── states.py            # FSM states (VoiceInputState)
-│           ├── handlers.py          # All command and message handlers
-│           ├── formatter.py         # Telegram formatting + keyboard builders
+│           ├── handlers.py          # All command and message handlers (714 lines)
+│           ├── formatter.py         # Telegram formatting + keyboard builders (322 lines)
 │           ├── callbacks.py         # CallbackData schemas for inline buttons
 │           └── error_notifier.py   # ERROR/CRITICAL → admin Telegram chat
-├── tests/                           # Unit tests (pytest + pytest-asyncio)
+├── static/                          # SPA frontend served by FastAPI
+│   ├── index.html                   # Web app markup (mobile + desktop)
+│   ├── style.css                    # Dark theme styles (CSS custom properties)
+│   └── app.js                       # Full SPA logic (dashboard, kanban, voice, i18n)
+├── web_preview/                     # Standalone frontend prototype (localStorage only)
+│   ├── index.html
+│   ├── style.css
+│   └── app.js
+├── tests/                           # 47 unit tests (pytest + pytest-asyncio)
+│   ├── conftest.py                  # Shared fixtures
+│   ├── test_api_v1.py               # API integration tests (calendar, guest auth)
+│   ├── test_auth_telegram.py        # Telegram HMAC signature validation
+│   ├── test_calendar_feed.py        # iCal feed generation
+│   ├── test_constraints.py          # Free windows calculation
+│   ├── test_dependencies.py         # DAG cycle detection, completion blocking
+│   ├── test_energy.py               # Energy profile + priority-hour mapping
+│   ├── test_guest_merge.py          # Guest → Telegram account merge
+│   ├── test_i18n.py                 # Translation key lookups
+│   ├── test_llm_providers.py        # LLM response parsing + factory
+│   ├── test_memory.py               # Conversation context formatting
+│   ├── test_priority.py             # Priority engine rules (v1)
+│   ├── test_priority_v2.py          # Priority engine rules (v2: overdue, boosts)
+│   ├── test_recurring.py            # Recurrence pattern calculations
+│   ├── test_rescheduler.py          # Overdue detection + free window suggestions
+│   ├── test_routine.py              # Routine learning thresholds
+│   ├── test_schemas.py              # Pydantic schema validation
+│   ├── test_statistics.py           # Statistics + streak calculation
+│   └── test_weather_planning.py     # Weather-aware timeline warnings
 ├── alembic/                         # Database migrations
+│   ├── env.py                       # Async migration runtime
+│   ├── script.py.mako               # Migration template
+│   └── versions/
+│       └── b834090aa839_*.py        # Migration: guest, calendar, nudge fields
 ├── Dockerfile                       # Production image (python:3.14-slim + uv)
 ├── docker-compose.yml               # App + PostgreSQL + Whisper cache volume
-├── pyproject.toml                   # Dependencies (uv)
-└── .env.example                     # Example configuration
+├── Procfile                         # Cloud deployment (Uvicorn on $PORT)
+├── pyproject.toml                   # Dependencies + scripts (uv)
+├── uv.lock                         # Pinned dependency lockfile
+├── .env.example                     # Example configuration template
+├── .gitignore                       # Git exclusions
+├── .python-version                  # Python 3.14
+└── LICENSE                          # MIT License (Skyqer, 2026)
 ```
+
+**Total: ~100 source files, ~13,300 lines of code.**
+
+---
+
+## 🗄 Database Schema
+
+9 tables managed by SQLAlchemy ORM + Alembic migrations:
+
+| Table | Model | Description |
+|-------|-------|-------------|
+| `users` | `UserORM` | User preferences, guest state, calendar token, language, nudge settings |
+| `tasks` | `TaskORM` | Tasks with categories, priorities (1–5), deadlines, fixed times, soft delete |
+| `recurrences` | `RecurrenceORM` | Recurring task patterns (daily, weekly, monthly) |
+| `user_constraints` | `UserConstraintORM` | Time blocks (sleep, school, unavailable) |
+| `task_dependencies` | `TaskDependencyORM` | DAG edges between tasks with uniqueness constraint |
+| `reminders` | `ReminderORM` | Task notifications with status tracking |
+| `messages` | `MessageORM` | Chat history for LLM context |
+| `memory_summaries` | `MemorySummaryORM` | Compressed conversation summaries |
+| `task_completion_logs` | `TaskCompletionLogORM` | Routine learning data (completion times) |
 
 ---
 
@@ -239,7 +344,7 @@ Send the bot a text or voice message — it will extract tasks, generate descrip
 ### Requirements
 
 - Python **3.14+**
-- PostgreSQL **16+**
+- PostgreSQL **16+** (or SQLite for development)
 - [uv](https://docs.astral.sh/uv/) — package manager
 
 ### 1. Clone and Setup
@@ -308,10 +413,20 @@ LLM_MAX_RETRIES=3
 ### 3. Start Database
 
 ```bash
+# Option A: Docker (recommended)
 docker compose up -d postgres
+
+# Option B: Use SQLite for development
+# Leave DATABASE_URL empty in .env — auto-falls back to sqlite+aiosqlite:///./planner.db
 ```
 
-### 4. Start Application
+### 4. Run Migrations
+
+```bash
+uv run alembic upgrade head
+```
+
+### 5. Start Application
 
 Everything in one command — FastAPI + Telegram bot polling + background scheduler:
 ```bash
@@ -323,7 +438,7 @@ Or standalone bot-only mode (without FastAPI / REST API):
 uv run python bot_polling.py
 ```
 
-### 5. Start via Docker (production)
+### 6. Start via Docker (production)
 
 ```bash
 docker compose up -d --build
@@ -351,6 +466,7 @@ The Docker setup includes:
 | `/recurring` | Manage recurring tasks |
 | `/stats` | Statistics (today / week / month / all_time) |
 | `/stats sys` | System statistics (uptime, RAM, users, tasks, Whisper) |
+| `/lang` | Toggle language (Russian 🇷🇺 ↔ English 🇬🇧) |
 | `/help` | Show full list of commands |
 
 **Quick Action Buttons (Main Menu):**
@@ -365,23 +481,43 @@ The Docker setup includes:
 
 ## 🔌 REST API
 
-The application exposes a REST API at `/api/v1/` for integration with web or mobile clients:
+The application exposes a REST API at `/api/v1/` for web and mobile clients. Auth endpoints are public; all others require `Authorization: Bearer <JWT>`.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/health` | Health check |
-| `GET` | `/api/v1/health` | API health check |
-| `POST` | `/api/v1/message` | Send text to planner, get structured response |
-| `GET` | `/api/v1/tasks/{user_id}` | List active tasks for a user |
-| `PATCH` | `/api/v1/tasks/{task_id}` | Update task (title, priority, status) |
-| `DELETE` | `/api/v1/tasks/{task_id}` | Soft-delete a task |
+### Authentication
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| `POST` | `/api/v1/auth/telegram-webapp` | — | Validate Telegram WebApp `initData`, return JWT (supports guest merge via `guest_token`) |
+| `POST` | `/api/v1/auth/guest` | — | Create guest account, return JWT + `guest_token` |
+| `GET` | `/api/v1/auth/me` | Bearer | Get current user profile + calendar subscription URL |
+
+### Tasks
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| `GET` | `/api/v1/tasks` | Bearer | List active tasks for current user |
+| `POST` | `/api/v1/tasks` | Bearer | Create new task |
+| `PATCH` | `/api/v1/tasks/{task_id}` | Bearer | Update task fields (title, priority, status) |
+| `DELETE` | `/api/v1/tasks/{task_id}` | Bearer | Soft-delete a task |
+| `POST` | `/api/v1/tasks/{task_id}/decompose` | Bearer | AI-powered task decomposition into subtasks |
+
+### Other
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| `GET` | `/api/v1/timeline` | Bearer | Get 24-hour day schedule |
+| `POST` | `/api/v1/voice` | Bearer | Upload audio, transcribe via Whisper, process |
+| `GET` | `/api/v1/calendar/{token}/feed.ics` | — | iCalendar subscription feed (public, per-user token) |
+| `GET` | `/health` | — | Application health check |
+| `POST` | `/telegram/webhook` | — | Telegram webhook ingestion (when `BOT_MODE=webhook`) |
+| `GET` | `/*` | — | Static SPA frontend |
 
 ---
 
 ## 🧪 Testing
 
 ```bash
-# All tests
+# All 47 tests
 uv run pytest
 
 # With detailed output
@@ -389,9 +525,12 @@ uv run pytest -v
 
 # Specific module
 uv run pytest tests/test_priority.py -v
+
+# Linting
+uv run ruff check --fix .
 ```
 
-**Coverage**: constraints, dependencies, energy, LLM-parsing, memory, priority (v1 + v2), recurring, rescheduler, routine, schemas, statistics, weather-planning.
+**Test coverage**: API endpoints, auth (Telegram HMAC + guest merge), calendar feed, constraints, dependencies, energy, i18n, LLM parsing, memory, priority (v1 + v2), recurring, rescheduler, routine, schemas, statistics, weather planning.
 
 ---
 
@@ -403,16 +542,18 @@ uv run pytest tests/test_priority.py -v
 | **Telegram** | aiogram 3.x (polling + webhook) |
 | **LLM** | OpenAI SDK (Google AI Studio / OpenRouter / Ollama) |
 | **Speech-to-Text** | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (OpenAI Whisper, CTranslate2) |
-| **Database** | PostgreSQL 16 + SQLAlchemy 2.0 (async) |
+| **Database** | PostgreSQL 16 + SQLAlchemy 2.0 (async) / SQLite (dev) |
 | **Migrations** | Alembic |
+| **Auth** | PyJWT (Bearer tokens) + HMAC-SHA256 (Telegram WebApp) |
 | **Scheduler** | APScheduler (AsyncIOScheduler) |
 | **Weather** | OpenWeatherMap API |
 | **HTTP client** | httpx |
 | **Validation** | Pydantic v2 |
 | **Configuration** | pydantic-settings + .env |
+| **Frontend** | Tailwind CSS + Lucide Icons + Vanilla JS |
 | **Package Manager** | uv |
 | **Linter** | Ruff |
-| **Tests** | pytest + pytest-asyncio |
+| **Tests** | pytest + pytest-asyncio (47 tests) |
 | **Containerization** | Docker + Docker Compose |
 | **Monitoring** | psutil (RAM / process stats) |
 
@@ -420,4 +561,4 @@ uv run pytest tests/test_priority.py -v
 
 ## 📝 License
 
-MIT
+MIT — Skyqer, 2026

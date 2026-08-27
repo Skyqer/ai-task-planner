@@ -3,7 +3,7 @@
 from datetime import date
 
 from app.schemas.planner import PlannerResponseSchema
-from app.schemas.task import DeadlineSchema, FixedTimeSchema, TaskSchema
+from app.schemas.task import FixedTimeSchema, TaskSchema
 from app.schemas.weather import WeatherData
 from app.services.priority import PriorityEngine
 
@@ -70,7 +70,8 @@ def test_weather_warning_for_sensitive_task():
 
     result = engine.process(response, weather=weather)
     assert len(result.warnings) > 0
-    assert "погод" in result.warnings[0].lower() or "дождь" in result.warnings[0].lower()
+    w_lower = result.warnings[0].lower()
+    assert "погод" in w_lower or "дождь" in w_lower or "weather" in w_lower or "rain" in w_lower
 
 
 def test_no_weather_warning_for_indoor_task():
@@ -114,7 +115,7 @@ def test_conflict_detection():
     )
 
     result = engine.process(response)
-    conflict_warnings = [w for w in result.warnings if "Конфликт" in w]
+    conflict_warnings = [w for w in result.warnings if "конфликт" in w.lower() or "conflict" in w.lower()]
     assert len(conflict_warnings) > 0
 
 

@@ -61,9 +61,9 @@ Always return ONLY a JSON object with the strictly following structure:
   "mode": "task_input" | "morning_brief",
   "status": "ok" | "needs_clarification",
   "timezone": "Europe/Kyiv",
-  "summary": "Brief response to the user for Telegram (what was added/changed)",
-  "warnings": ["string"],
-  "clarification_questions": ["string"],
+  "summary": "Brief response to the user for Telegram (what was added/changed) in the User Language",
+  "warnings": ["string in the User Language"],
+  "clarification_questions": ["string in the User Language"],
   "deleted_constraints": ["name of the rule to delete"],
   "added_constraints": [
     {{
@@ -129,6 +129,7 @@ Summary style:
 - no excessive optimism
 
 === CURRENT CONTEXT ===
+User Language: {language}
 Current date and time: {current_datetime}
 Timezone: {timezone}
 
@@ -142,4 +143,13 @@ Current hard time constraints (rules):
 
 Previous conversation context:
 {conversation_context}
+"""
+
+PROCRASTINATION_PROMPT = """\
+You are an ironic, slightly sarcastic, but motivating personal assistant.
+The user is procrastinating on the following task:
+{task_title}
+
+Write a short (1-2 sentences), ironic but supportive message in the user's language to get them back on track.
+User Language: {language}
 """

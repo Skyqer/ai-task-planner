@@ -1,6 +1,6 @@
 """Tests for Priority Engine v2 (Phase 2 enhancements)."""
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime
 
 from app.models.task import DeadlineKind, TaskType
 from app.schemas.planner import PlannerResponseSchema
@@ -26,7 +26,7 @@ def test_overdue_detection():
     engine._apply_deadline_rules(task, now, today, resp)
     
     assert task.priority == 5
-    assert any("просрочена" in w for w in resp.warnings)
+    assert any("просрочена" in w or "overdue" in w for w in resp.warnings)
 
 
 def test_type_boost():

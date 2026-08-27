@@ -12,7 +12,7 @@ from app.schemas.weather import WeatherData
 logger = logging.getLogger(__name__)
 
 # Keywords that boost priority
-_URGENCY_KEYWORDS = {"must", "mandatory", "urgent", "important", "critical", "asap"}
+_URGENCY_KEYWORDS = {"must", "mandatory", "urgent", "important", "critical", "asap", "срочно", "важно", "обязательно", "горит", "критично"}
 
 
 class PriorityEngine:

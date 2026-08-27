@@ -634,3 +634,81 @@ async def _change_task_status(message: types.Message, session: AsyncSession, act
     else:
         await repo.mark_cancelled(session, task.id)
         await message.answer(f"❌ Cancelled: {task.title}")
+
+from app.transport.telegram.callbacks import NudgeActionCallback
+from app.utils.i18n import get_text
+
+@router.callback_query(NudgeActionCallback.filter())
+async def on_nudge_action(
+    call: types.CallbackQuery,
+    callback_data: NudgeActionCallback,
+    session: AsyncSession,
+    planner=None,
+) -> None:
+    """Handle nudge responses."""
+    import uuid
+    from app.models.task import TaskORM, TaskStatus
+    from app.models.user import UserORM
+    
+    task_id = uuid.UUID(callback_data.task_id)
+    task = await session.get(TaskORM, task_id)
+    if not task:
+        await call.answer("Task not found")
+        return
+        
+    user = await session.get(UserORM, task.user_id)
+    lang = user.language if user else "ru"
+    
+    if callback_data.action == "done":
+        task.status = TaskStatus.COMPLETED
+        await session.commit()
+        await call.message.edit_text(f"✅ {task.title}\n\n{get_text('nudge_done', lang)}")
+    elif callback_data.action == "prog":
+        task.estimated_minutes = (task.estimated_minutes or 30) + 15
+        task.status = TaskStatus.IN_PROGRESS
+        await session.commit()
+        await call.message.edit_text(f"⏳ {task.title}\n\n{get_text('nudge_progress', lang)}")
+    elif callback_data.action == "proc":
+        msg = get_text('nudge_procrastinate', lang)
+        if planner:
+            from app.llm.prompts import PROCRASTINATION_PROMPT
+            system = PROCRASTINATION_PROMPT.format(task_title=task.title, language=lang)
+            try:
+                ironic_msg = await planner._llm.generate(system_prompt=system, user_message="Generate the message.")
+                if ironic_msg:
+                    msg = ironic_msg
+            except Exception as e:
+                logger.error(f"Failed to generate ironic msg: {e}")
+                
+        from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+        kb = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="Разбить задачу на мелкие шаги" if lang == "ru" else "Break it down", callback_data=f"decompose:{task.id}")
+        ]])
+        await call.message.edit_text(f"😅 {task.title}\n\n{msg}", reply_markup=kb)
+        
+    await call.answer()
+
+@router.callback_query(lambda c: c.data and c.data.startswith("decompose:"))
+async def on_decompose(call: types.CallbackQuery, session: AsyncSession, planner=None):
+    """Handle decompose action from Nudge procrastination."""
+    task_id = call.data.split(":")[1]
+    
+    if not planner:
+        await call.answer("Planner service unavailable")
+        return
+        
+    await call.message.edit_reply_markup(reply_markup=None)
+    await call.answer("Декомпозирую задачу..." if lang == "ru" else "Decomposing task...")
+    
+    await planner.process_message(session, call.from_user.id, f"Разбей задачу с id {task_id} на мелкие шаги")
+    await call.message.answer("Задача отправлена на декомпозицию. Ожидайте новых подзадач." if lang == "ru" else "Task sent for decomposition.")
+
+@router.message(Command("lang"))
+async def cmd_lang(message: types.Message, session: AsyncSession) -> None:
+    from app.models.user import UserORM
+    user = await session.get(UserORM, message.from_user.id)
+    if not user:
+        return
+    user.language = "en" if user.language == "ru" else "ru"
+    await session.commit()
+    await message.answer(f"Language changed to {user.language}")

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import enum
 import datetime
-from datetime import time
 from typing import Annotated, Any, Optional
 
 from pydantic import BaseModel, BeforeValidator, Field

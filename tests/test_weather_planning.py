@@ -2,9 +2,8 @@
 
 import pytest
 import uuid
-from datetime import date, time
+from datetime import date
 
-from app.schemas.timeline import DayTimelineSchema
 from app.schemas.weather import WeatherData
 from app.services.timeline import TimelineEngine
 from app.models.task import TaskORM
@@ -79,8 +78,8 @@ async def test_weather_aware_timeline(monkeypatch):
     day = await timeline.build_day(MockSession(), 123, target_date=date(2026, 5, 22))
     
     # We should have a warning about rain for t1
-    assert any("дождь" in w for w in day.warnings)
+    assert any("дождь" in w.lower() or "rain" in w.lower() for w in day.warnings)
     assert any("Walk the dog" in w for w in day.warnings)
     
     # Suggestion
-    assert any("из-за дождя" in s for s in day.suggestions)
+    assert any("из-за дождя" in s or "due to rain" in s.lower() for s in day.suggestions)

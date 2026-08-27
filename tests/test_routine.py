@@ -1,8 +1,6 @@
 """Tests for Routine Learning Service."""
 
 import pytest
-import uuid
-from datetime import datetime
 
 from app.services.routine import RoutineLearner
 

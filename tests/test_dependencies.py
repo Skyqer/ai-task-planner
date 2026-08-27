@@ -2,7 +2,7 @@
 
 import pytest
 import uuid
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 from app.models.task import TaskORM, TaskStatus
 from app.services.dependencies import DependencyService
